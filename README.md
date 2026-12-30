@@ -26,3 +26,7 @@ Khi chọn chuyến bằng nút 📥 trên Yahoo, hoặc dán toàn bộ 1 tuy�
 - Kế hoạch từng bước: lên tàu nào, ở sân nào, đổi tàu ở đâu, có mấy phút, đi bộ sang bến xe nào.
 - Cách đặt vé từng chặng: Shinkansen (smart EX / えきねっと), tàu tốc hành (JR九州ネット予約 / e5489 / えきねっと), xe buýt cao tốc (trang nhà xe, 発車オーライネット, 高速バスネット), tàu thường (thẻ IC), kèm mẹo mua chung vé JR.
 - Nút Sao chép có kèm toàn bộ kế hoạch và cách đặt vé.
+
+## Gợi ý AI miễn phí bằng Gemini
+
+Vào **⚙ Nâng cao › AI gợi ý bằng Gemini**, dán key lấy từ [Google AI Studio](https://aistudio.google.com/apikey) (miễn phí, có giới hạn lượt). Key chỉ lưu trong trình duyệt, web gọi thẳng `generativelanguage.googleapis.com`. Khi có key, nút "Nhờ AI gợi ý" dùng Gemini; khi mở trong claude.ai mà chưa có key thì dùng Claude như cũ.

@@ -137,7 +137,8 @@ summary:before{content:"＋ "}details[open] summary:before{content:"－ "}
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) .okb{color:#0f1318}}html[data-theme=dark] .okb{color:#0f1318}
 .fix{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
 .lab{display:block;margin-top:8px;text-transform:none;letter-spacing:0;font-size:.8rem}
-.lab input,.lab textarea{margin-top:4px;font-size:1rem}
+.lab input,.lab textarea,.lab select{margin-top:4px;font-size:1rem}
+
 .stepper{display:flex;gap:6px;margin:0 0 10px;position:relative;z-index:1}
 .stepper span{flex:1;text-align:center;font-size:.78rem;font-weight:600;padding:8px 4px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;opacity:.75;white-space:nowrap}
 .stepper span.on{background:#fff;color:var(--accent);opacity:1}
@@ -279,9 +280,10 @@ summary:before{content:"＋ "}details[open] summary:before{content:"－ "}
     <div class="card" id="linksCard"><h2>🎫 Đặt vé &amp; khách sạn</h2><div id="links"></div></div>
     <div class="card" id="optCard"><details id="optWrap" open><summary id="optSum">🚆 Phương tiện gợi ý</summary><div id="opts"></div>
       <p class="note">Thời gian và giá ở đây là ước tính theo khoảng cách.</p></details></div>
-    <div class="card" id="aiCard"><h2>✨ Gợi ý từ Claude</h2>
+    <div class="card" id="aiCard"><h2 id="aiTitle">✨ Gợi ý từ AI</h2>
       <p class="muted">Lịch trình chi tiết hơn: giờ nên đi, khu vực ở, mẹo di chuyển, thời tiết.</p>
-      <div class="actions"><button class="primary" type="button" id="aiBtn">Nhờ Claude gợi ý</button></div>
+      <div class="actions"><button class="primary" type="button" id="aiBtn">Nhờ AI gợi ý</button><span class="muted" id="aiWho"></span></div>
+      <div id="aiSetup"><p class="muted">Muốn dùng AI miễn phí: lấy key Gemini ở Google AI Studio rồi dán vào phần Nâng cao.</p><button type="button" class="ghost" id="aiGo">🤖 Cài Gemini miễn phí</button></div>
       <div id="ai" class="ai" style="margin-top:12px"></div></div>
   </div>
 
@@ -306,8 +308,20 @@ summary:before{content:"＋ "}details[open] summary:before{content:"－ "}
       <div class="actions"><button type="button" class="primary" id="navSave">Lưu mã</button><button type="button" class="ghost" id="navDel">Xoá mã</button></div>
     </details>
   </div>
+  <div class="sub-card" id="gemCard"><h2>🤖 AI gợi ý bằng Gemini (miễn phí)</h2>
+    <p class="muted" id="gemState">Chưa có key. Khi có key, nút "Nhờ AI gợi ý" dùng Gemini của Google, không tốn tiền Claude.</p>
+    <details id="gemSetup"><summary>Cách lấy key (miễn phí)</summary>
+      <ol class="muted steps"><li>Mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio › API keys</a>, đăng nhập Google.</li>
+      <li>Bấm <b>Create API key</b>, copy key (bắt đầu bằng <b>AIza</b>…).</li><li>Dán vào ô dưới, bấm Lưu. Key chỉ lưu trong trình duyệt này, web gửi thẳng tới Google, không qua máy chủ nào khác.</li></ol>
+      <label class="lab">Gemini API key<input id="gemKey" type="password" autocomplete="off" maxlength="80" placeholder="AIza…"></label>
+      <label class="lab">Model<select id="gemModel"><option value="gemini-3.8-flash">Gemini 3.8 Flash (khuyên dùng)</option><option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (nhanh, nhiều lượt hơn)</option></select></label>
+      <div class="rerr err" id="gemErr" role="alert"></div>
+      <div class="actions"><button type="button" class="primary" id="gemSave">Lưu key</button><button type="button" class="ghost" id="gemDel">Xoá key</button></div>
+      <p class="note">Gói miễn phí có giới hạn số lượt mỗi phút/ngày. Theo điều khoản của Google, dữ liệu gửi ở gói miễn phí có thể được dùng để cải thiện sản phẩm, nên đừng ghi thông tin mật vào ô ghi chú.</p>
+    </details>
+  </div>
   </details>
 </div>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

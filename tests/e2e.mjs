@@ -416,6 +416,38 @@ await test("Sau khi tìm, khung nhập thu gọn; bấm Sửa để mở lại",
   await search(p, T); ok(await p.$eval("#f", f => f.classList.contains("compact")), "chưa thu gọn"); ok(!(await p.isVisible("#from")), "ô vẫn hiện");
   ok(/Tokyo → Osaka/.test(await p.textContent("#csumT")), "thiếu tóm tắt"); await p.click("#editTrip"); ok(await p.isVisible("#from"), "không mở lại");
 });
+const GKEY = "AIza" + "x".repeat(35);
+await test("Chưa có key Gemini (ngoài claude.ai) → thẻ AI hiện hướng dẫn, bấm link mở đúng chỗ dán key", async p => {
+  await search(p, T); ok(await p.isVisible("#aiCard"), "thẻ AI bị ẩn"); ok(!(await p.isVisible("#aiBtn")), "nút AI không được hiện khi chưa có key");
+  await p.click("#aiGo"); ok(await p.isVisible("#gemKey"), "không mở ô dán key");
+});
+await test("Key Gemini sai dạng → báo lỗi, không lưu", async p => {
+  await p.$eval("#adv", e => e.open = true); await p.$eval("#gemSetup", e => e.open = true);
+  await p.fill("#gemKey", "sk-ant-123"); await p.click("#gemSave"); ok(/không đúng dạng/.test(await p.textContent("#gemErr")), "không báo lỗi");
+  ok(!(await p.evaluate(() => localStorage.getItem("gemKey"))), "đã lưu key sai");
+});
+await test("Lưu key Gemini → Nhờ AI gợi ý gọi Gemini, hiện chữ trả về, gửi key qua header", async p => {
+  let req;
+  await p.route(/generativelanguage\.googleapis\.com/, r => { req = r.request(); r.fulfill({ status: 200, headers: { "content-type": "text/event-stream", "access-control-allow-origin": "*" },
+    body: 'data: {"candidates":[{"content":{"parts":[{"text":"**Ngày 1**: đi tàu "}]}}]}\n\ndata: {"candidates":[{"content":{"parts":[{"text":"<img src=x onerror=window.__g=1> đến Osaka"}]}}]}\n\n' }); });
+  await p.$eval("#adv", e => e.open = true); await p.$eval("#gemSetup", e => e.open = true);
+  await p.fill("#gemKey", GKEY); await p.selectOption("#gemModel", "gemini-3.5-flash-lite"); await p.click("#gemSave");
+  ok(/Đã có key/.test(await p.textContent("#gemState")), "chưa báo có key"); ok(!(await p.inputValue("#gemKey")).includes("xxxxxxxx"), "lộ key trong ô");
+  await search(p, T); ok(await p.isVisible("#aiBtn"), "nút AI chưa hiện"); ok(/Gemini/.test(await p.textContent("#aiWho")), "chưa ghi Gemini");
+  await p.click("#aiBtn"); await p.waitForFunction(() => /đến Osaka/.test(document.getElementById("ai").textContent));
+  const t = await p.textContent("#ai"); ok(/^Ngày 1: đi tàu/.test(t), "chưa bỏ dấu **: " + t); ok(!(await p.evaluate(() => window.__g)), "mã đã chạy!");
+  ok(/models\/gemini-3\.5-flash-lite:streamGenerateContent\?alt=sse/.test(req.url()), req.url()); ok(req.headers()["x-goog-api-key"] === GKEY, "key không ở header"); ok(!req.url().includes(GKEY), "key nằm trên URL");
+  ok(/Tokyo/.test(JSON.parse(req.postData()).contents[0].parts[0].text), "prompt thiếu chuyến đi");
+  await p.reload(); await p.$eval("#adv", e => e.open = true); await p.$eval("#gemSetup", e => e.open = true); ok(/Đã có key/.test(await p.textContent("#gemState")), "tải lại mất key");
+  await p.click("#gemDel"); ok(/Chưa có key/.test(await p.textContent("#gemState")), "chưa xoá key");
+});
+await test("Gemini báo hết lượt (429) / key sai (403) → thông báo dễ hiểu", async p => {
+  let code = 429;
+  await p.route(/generativelanguage\.googleapis\.com/, r => r.fulfill({ status: code, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: '{"error":{"message":"quota"}}' }));
+  await p.evaluate(k => localStorage.setItem("gemKey", k), GKEY); await p.reload(); await search(p, T);
+  await p.click("#aiBtn"); await p.waitForFunction(() => /hết lượt/.test(document.getElementById("ai").textContent));
+  code = 403; await p.click("#aiBtn"); await p.waitForFunction(() => /bị từ chối/.test(document.getElementById("ai").textContent));
+});
 await test("Nút giao diện: Tự động → Sáng → Tối, nhớ sau khi tải lại", async p => {
   const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
   ok(/Tự động/.test(await p.textContent("#theme")), "mặc định phải là Tự động"); ok(await bg() === "rgb(242, 244, 247)", "máy sáng phải nền sáng: " + await bg());

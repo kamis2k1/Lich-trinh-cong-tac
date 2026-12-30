@@ -521,18 +521,46 @@ document.addEventListener("click",async e=>{const pk=e.target.closest(".ypick");
 receiveYahoo();
 window.addEventListener("hashchange",receiveYahoo);
 
-let sample=null;$("aiCard").classList.add("hidden");
-(async()=>{try{if(window.claude&&claude.use){sample=await claude.use("sample");if(sample)$("aiCard").classList.remove("hidden")}}catch{}})();
+// Gợi ý AI: Gemini (key người dùng tự dán) hoặc Claude khi mở trong claude.ai
+let sample=null;
+const gemKey=()=>{try{return localStorage.getItem("gemKey")||""}catch{return MEM.gemKey||""}};
+const gemModel=()=>{let m="";try{m=localStorage.getItem("gemModel")||""}catch{m=MEM.gemModel||""}return [...$("gemModel").options].some(o=>o.value===m)?m:"gemini-3.8-flash"};
+function setGem(k,m){try{k?localStorage.setItem("gemKey",k):localStorage.removeItem("gemKey");if(m)localStorage.setItem("gemModel",m)}catch{k?MEM.gemKey=k:delete MEM.gemKey;if(m)MEM.gemModel=m}renderAI()}
+function renderAI(){const k=gemKey(),who=k?"gem":sample?"claude":"";
+  $("gemState").innerHTML=k?`<span class="okb">Đã có key</span> Nút "Nhờ AI gợi ý" đang dùng ${esc($("gemModel").selectedOptions[0]?.text.replace(/\s*\(.*\)/,"")||"Gemini")}.`:'Chưa có key. Khi có key, nút "Nhờ AI gợi ý" dùng Gemini của Google, không tốn tiền Claude.';
+  $("gemKey").value=k?"••••••••"+k.slice(-4):"";$("gemModel").value=gemModel();
+  $("aiBtn").disabled=!who;$("aiBtn").classList.toggle("hidden",!who);$("aiSetup").classList.toggle("hidden",!!who);
+  $("aiWho").textContent=who==="gem"?" Gemini (miễn phí)":who==="claude"?" Claude":"";}
+(async()=>{try{if(window.claude&&claude.use){sample=await claude.use("sample");renderAI()}}catch{}})();
+$("gemModel").value=gemModel();renderAI();
+$("gemSave").onclick=()=>{const v=$("gemKey").value.trim(),m=$("gemModel").value;
+  if(v.startsWith("••")){setGem(gemKey(),m);$("gemErr").textContent="";return}
+  if(!/^AIza[0-9A-Za-z_-]{30,60}$/.test(v)){$("gemErr").textContent="Key không đúng dạng (thường bắt đầu bằng AIza, khoảng 39 ký tự).";return}
+  $("gemErr").textContent="";setGem(v,m);$("gemSetup").open=false};
+$("gemDel").onclick=()=>{setGem("");$("gemErr").textContent=""};
+$("gemModel").onchange=()=>{if(gemKey())setGem(gemKey(),$("gemModel").value)};
+$("aiGo").onclick=e=>{e.preventDefault();$("adv").open=true;$("gemSetup").open=true;$("gemCard").scrollIntoView({block:"start"});$("gemKey").focus({preventScroll:true})};
+async function gemini(prompt,onText){
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModel())}:streamGenerateContent?alt=sse`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":gemKey()},body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}]})});
+  if(!r.ok){let m="";try{m=(await r.json()).error?.message||""}catch{}throw Object.assign(new Error(m||"HTTP "+r.status),{status:r.status})}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf="",text="";
+  for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf("\n"))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith("data:"))continue;
+      try{const j=JSON.parse(line.slice(5));const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");if(t){text+=t;onText(text)}}catch{}}}
+  if(!text)throw new Error("Gemini không trả lời (có thể bị bộ lọc an toàn chặn).");return text}
 $("aiBtn").onclick=async()=>{
-  if(!sample||!cur)return;const btn=$("aiBtn");btn.disabled=true;$("ai").textContent="Đang soạn...";
+  const useGem=!!gemKey();if((!useGem&&!sample)||!cur)return;const btn=$("aiBtn");btn.disabled=true;$("ai").textContent="Đang soạn...";
   const where=cur.intl?"giữa Nhật Bản và Việt Nam":cur.jpDest?"ở Nhật Bản":"ở Việt Nam";
   const prompt=`Bạn là trợ lý lập kế hoạch đi công tác ${where}. Người dùng là người Việt đang sống ở Nhật. Viết bằng tiếng Việt, ngắn gọn, gạch đầu dòng theo từng ngày, không dùng markdown đậm/nghiêng. Khi nhắc tên ga, địa danh Nhật thì ghi kèm chữ Nhật.
 Chuyến đi: từ ${cur.fromT} đến ${cur.toT}, ${cur.ow?`đi một chiều ngày ${dmy(cur.d1)}`:`đi ngày ${dmy(cur.d1)}, về ngày ${dmy(cur.d2)} (${cur.nights} đêm)`}, ${cur.pax} người, ưu tiên: ${({fast:"nhanh",cheap:"tiết kiệm",comfort:"thoải mái"})[cur.pref]}.
-Phương tiện đề xuất: ${cur.opts.map(o=>o.n).join(", ")}.
+Phương tiện đề xuất: ${cur.opts.map(o=>o.n).join(", ")}.${cur.real&&cur.real.go?`\nGiờ tàu đã chọn lượt đi: ${cur.real.go.dep} → ${cur.real.go.arr}${cur.real.go.line?" ("+cur.real.go.line+")":""}.`:""}
 Ghi chú công việc: ${cur.note||"không có"}.
 Hãy gợi ý: khung giờ khởi hành nên chọn, khu vực nên ở gần nơi làm việc, cách di chuyển từ sân bay/ga vào trung tâm và chi phí ước tính (tính bằng ${CUR==="JPY"?"yên":"đồng"}), lịch trình từng ngày, lưu ý thời tiết theo mùa${cur.intl?", giấy tờ nhập cảnh":""}, và danh sách đồ cần mang. Nói rõ giá chỉ là ước tính.`;
-  try{await sample(prompt,{modelTier:"default",onText:({text})=>{$("ai").textContent=text}})}
-  catch(err){$("ai").textContent=err&&err.code==="rate_limited"?"Đang quá tải, thử lại sau ít phút.":err&&err.code==="not_granted"?"Chưa được cấp quyền dùng Claude trên trang này.":"Không lấy được gợi ý: "+(err&&err.message||"lỗi")}
+  const show=t=>{$("ai").textContent=t.replace(/\*\*(.+?)\*\*/g,"$1").replace(/^\s*[*]\s+/gm,"• ")};
+  try{if(useGem)await gemini(prompt,show);else await sample(prompt,{modelTier:"default",onText:({text})=>show(text)})}
+  catch(err){const st=err&&err.status;
+    $("ai").textContent=useGem?(st===400||st===401||st===403?"Key Gemini bị từ chối. Kiểm tra lại key trong Nâng cao › Gemini.":st===429?"Đã hết lượt miễn phí của Gemini (theo phút hoặc theo ngày). Đợi một lát hoặc đổi sang model Flash-Lite.":st===404?"Model này không còn dùng được, hãy chọn model khác trong Nâng cao › Gemini.":"Không lấy được gợi ý từ Gemini: "+(err&&err.message||"lỗi mạng"))
+      :err&&err.code==="rate_limited"?"Đang quá tải, thử lại sau ít phút.":err&&err.code==="not_granted"?"Chưa được cấp quyền dùng Claude trên trang này.":"Không lấy được gợi ý: "+(err&&err.message||"lỗi")}
   btn.disabled=false};
 
 // Giao diện sáng / tối: Tự động (theo máy) → Sáng → Tối
